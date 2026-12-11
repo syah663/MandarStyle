@@ -1,0 +1,47 @@
+{{define "cart"}}{{template "head" .}}<a class="back" href="/#katalog">← Lanjut lihat katalog</a><h1>Keranjang sewa</h1>
+{{if .Data.Items}}<div class="two-columns"><section class="stack"><div class="panel"><h2>{{.Data.Store}}</h2><p>{{date .Data.Start}} – {{date .Data.End}} · {{.Data.Days}} hari</p></div>
+{{range .Data.Items}}<article class="panel"><div class="section-head"><h3><a href="/busana/{{.ProductID}}">{{.Name}}</a></h3><strong class="price">{{rp .Subtotal}}</strong></div><p class="muted">Ukuran {{.Size}} · {{rp .Price}} per hari</p>{{if not .Active}}<p class="notice danger">Busana ini sudah tidak aktif. Hapus untuk melanjutkan.</p>{{end}}
+<form class="actions cart-form" method="post" action="/keranjang/{{.ID}}">{{template "csrf" $.CSRF}}<label>Jumlah set<input name="qty" type="number" min="1" max="100" value="{{.Qty}}"></label><button name="action" value="update" class="button secondary">Perbarui</button><button name="action" value="remove" formnovalidate class="button quiet">Hapus</button></form></article>{{end}}</section>
+<aside class="panel summary"><h2>Ringkasan</h2><p>Ambil di {{.Data.Address}}</p><div class="line"><span>Total sewa</span><strong class="price">{{rp .Data.Total}}</strong></div><a class="button full-button" href="/checkout">Lanjut checkout</a><p class="muted small-text">Stok ditahan setelah checkout berhasil.</p></aside></div>
+{{else}}<div class="empty"><h2>Keranjangmu masih kosong</h2><a class="button" href="/#katalog">Pilih busana</a></div>{{end}}
+{{template "foot" .}}{{end}}
+
+{{define "checkout"}}{{template "head" .}}<a class="back" href="/keranjang">← Kembali ke keranjang</a><h1>Checkout sewa</h1>
+<div class="two-columns"><section class="panel"><p class="notice">Pembayaran ini simulasi. Dana sungguhan tidak akan ditagih.</p>
+<form class="stack" method="post" action="/checkout">{{template "csrf" .CSRF}}<input type="hidden" name="total" value="{{.Data.Total}}">
+<h2>Data pemesan</h2><label>Nama lengkap<input name="customer" value="{{.User.Name}}" autocomplete="name" maxlength="100" required></label>
+<label>Nomor kontak<input name="phone" type="tel" autocomplete="tel" maxlength="30" minlength="6" required></label>
+<h2>Pembayaran</h2><label>Metode<select name="method" required><option>Transfer Bank</option><option>E-wallet</option></select></label>
+<label>Jumlah pembayaran<select name="mode" required><option value="full">Bayar lunas</option><option value="dp">DP 50%</option></select></label>
+<label class="check"><input type="checkbox" name="terms" value="yes" required> Saya setuju mengambil dan mengembalikan paket lengkap sesuai periode sewa di toko. Sisa pembayaran dilunasi sebelum pengambilan.</label>
+<button class="button">Buat booking &amp; simulasikan bayar</button></form></section>
+<aside class="panel summary"><h2>Detail sewa</h2><p><strong>{{.Data.Store}}</strong><br>{{.Data.Address}}</p><p>{{date .Data.Start}} – {{date .Data.End}} · {{.Data.Days}} hari</p>
+{{range .Data.Items}}<div class="line"><span>{{.Name}} · {{.Size}} × {{.Qty}}</span><strong>{{rp .Subtotal}}</strong></div>{{end}}
+<div class="line"><strong>Total</strong><strong class="price">{{rp .Data.Total}}</strong></div></aside></div>{{template "foot" .}}{{end}}
+
+{{define "orderlist"}}{{if .Orders}}<div class="orders stack">{{range .Orders}}<article class="panel order-card">
+<div><a class="order-code" href="{{$.Path}}/{{.ID}}">{{code .ID}}</a><h3>{{if $.IsStore}}{{.Customer}}{{else}}{{.Store}}{{end}}</h3><p class="muted">{{date .Start}} – {{date .End}}</p></div>
+<div class="order-meta"><span class="badge {{if eq .Status "returned"}}success{{else if eq .Status "cancelled"}}warn{{end}}">{{label .Status}}</span><strong class="price">{{rp .Total}}</strong><a href="{{$.Path}}/{{.ID}}">Lihat detail →</a></div></article>{{end}}</div>{{else}}{{template "empty" "Belum ada pesanan"}}{{end}}{{end}}
+{{define "orders"}}{{template "head" .}}<h1>{{.Title}}</h1>{{if eq .User.Role "store"}}{{template "orderlist" (dict "Orders" .Data "Path" "/toko/pesanan" "IsStore" true)}}{{else}}{{template "orderlist" (dict "Orders" .Data "Path" "/pesanan" "IsStore" false)}}{{end}}{{template "foot" .}}{{end}}
+
+{{define "order"}}{{template "head" .}}{{$o:=.Data.Order}}{{$isStore:=eq .User.Role "store"}}{{$next:=next $o.Status}}
+<a class="back" href="{{if $isStore}}/toko/pesanan{{else}}/pesanan{{end}}">← Daftar pesanan</a>
+<div class="section-head"><div><p class="eyebrow">Detail pesanan</p><h1>{{code $o.ID}}</h1></div><span class="badge {{if eq $o.Status "cancelled"}}warn{{end}}">{{label $o.Status}}</span></div>
+<div class="two-columns"><div class="stack">
+<section class="panel"><h2>Status sewa</h2>{{if eq $o.Status "cancelled"}}<p class="notice danger">Booking dibatalkan. Pembayaran tercatat sebagai transaksi simulasi.</p>{{else}}
+<ol class="timeline">{{range $i,$step:=.Data.Steps}}<li class="{{if lt $i $.Data.Index}}done{{else if eq $i $.Data.Index}}current{{end}}" {{if eq $i $.Data.Index}}aria-current="step"{{end}}>{{$step.Label}}</li>{{end}}</ol>{{end}}
+{{if and $isStore $next.Key}}<form method="post" action="/toko/pesanan/{{$o.ID}}" class="stack">{{template "csrf" .CSRF}}
+{{if eq $next.Key "returned"}}<h3>Pemeriksaan pengembalian</h3>{{range $o.Items}}<label class="check"><input type="checkbox" name="checked" value="{{.ID}}" required> {{.Name}} × {{.Qty}} lengkap. Isi paket: {{.Contents}}.</label>{{end}}{{end}}
+{{if and (eq $next.Key "rented") (lt $o.Paid $o.Total)}}<p class="notice">Serah terima tersedia setelah penyewa melunasi pesanan.</p>{{end}}
+<button class="button" name="status" value="{{$next.Key}}" {{if and (eq $next.Key "rented") (lt $o.Paid $o.Total)}}disabled{{end}}>{{$next.Action}}</button>
+{{if or (eq $o.Status "pending") (eq $o.Status "confirmed") (eq $o.Status "ready")}}<button class="button quiet" name="status" value="cancelled" data-confirm="Batalkan booking ini? Stok akan dilepas." formnovalidate>Batalkan booking</button>{{end}}</form>{{end}}
+</section>
+<section class="panel"><h2>Isi pesanan</h2>{{range $o.Items}}<div class="line"><div><strong>{{.Name}}</strong><br><span class="muted">Ukuran {{.Size}} × {{.Qty}} · {{rp .Price}}/hari</span><p class="preserve">{{.Contents}}</p>{{if .Checked}}<span class="badge success">Isi paket sudah diperiksa</span>{{end}}</div></div>{{end}}</section>
+</div><aside class="stack summary">
+<section class="panel"><h2>Pengambilan &amp; pengembalian</h2><p><strong>{{$o.Store}}</strong><br>{{$o.Address}}<br>{{$o.Hours}}</p>
+<div class="line"><span>Ambil</span><strong>{{date $o.Start}}</strong></div><div class="line"><span>Kembali</span><strong>{{date $o.End}}</strong></div>
+{{if $isStore}}<p>Penyewa: <strong>{{$o.Customer}}</strong> · {{$o.Phone}}</p>{{else}}<p>Kontak toko: {{$o.StorePhone}}</p>{{end}}</section>
+<section class="panel"><h2>Bukti pembayaran</h2><span class="badge">Simulasi · {{$o.Method}}</span>
+<div class="line"><span>Total sewa</span><strong>{{rp $o.Total}}</strong></div><div class="line"><span>Terbayar</span><strong>{{rp $o.Paid}}</strong></div><div class="line"><span>Sisa</span><strong>{{rp (sub $o.Total $o.Paid)}}</strong></div>
+{{if and (not $isStore) (lt $o.Paid $o.Total) (ne $o.Status "cancelled")}}<form method="post" action="/pesanan/{{$o.ID}}/lunasi">{{template "csrf" .CSRF}}<button class="button full-button" name="simulate" value="yes">Simulasikan pelunasan</button></form>{{end}}
+</section></aside></div>{{template "foot" .}}{{end}}

@@ -1,0 +1,66 @@
+{{define "head"}}<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · MandarStyle</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script></head>
+<body class="{{if eq .User.Role "store"}}store-view{{end}}">
+<a class="skip" href="#main">Lewati ke konten</a>
+<header class="site-header"><div class="wrap header-row">
+<a class="brand" href="{{if eq .User.Role "store"}}/toko{{else}}/{{end}}"><span class="brand-mark" aria-hidden="true">M</span><span>Mandar<span class="brand-sub">Style</span></span></a>
+<button class="menu-toggle" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="primary-nav" data-menu-toggle><span></span><span></span><span></span></button>
+<nav id="primary-nav" class="primary-nav" aria-label="Menu utama" data-menu>
+{{if eq .User.Role "store"}}
+<a href="/toko">Dashboard</a><a href="/toko/busana">Kelola Busana</a><a href="/toko/kalender">Kalender</a><a href="/toko/pesanan">Pesanan</a><a href="/toko/profil">Profil Toko</a>
+{{else}}
+<a href="/#katalog">Katalog</a>{{if .User.ID}}<a href="/pesanan">Pesanan Saya</a><a href="/keranjang">Keranjang</a>{{end}}
+{{end}}
+<div class="mobile-account">{{if .User.ID}}<form action="/keluar" method="post" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button secondary small">Keluar</button></form>{{else}}<a href="/masuk" class="button secondary small">Masuk</a>{{end}}</div>
+</nav>
+<div class="desktop-account">{{if .User.ID}}<form action="/keluar" method="post" class="inline"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button secondary small">Keluar</button></form>{{else}}<a href="/masuk" class="button secondary small">Masuk</a>{{end}}</div>
+</div></header><main class="wrap main" id="main">
+{{end}}
+{{define "foot"}}</main><footer class="site-footer"><div class="wrap footer-row"><span class="brand"><span class="brand-mark" aria-hidden="true">◆</span> MandarStyle</span><span>Penyewaan busana adat · Polewali Mandar &amp; Majene</span></div></footer></body></html>{{end}}
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
+{{define "empty"}}<div class="empty"><h2>{{.}}</h2></div>{{end}}
+{{define "picture"}}{{if .Photo}}<img src="{{.Photo}}" alt="{{.Name}}" loading="lazy">{{else}}<div class="fallback"><span aria-hidden="true">◆</span><span>Foto belum ditambahkan</span></div>{{end}}{{end}}
+
+{{define "catalog"}}{{template "head" .}}
+<section class="hero"><div class="hero-copy"><p class="hero-kicker">Polewali Mandar &amp; Majene</p><h1>Sewa busana<br>adat Mandar.</h1><p>Pilih busana dan aksesoris untuk wisuda, pernikahan, dan acara budaya. Cek jadwal sewa langsung dari katalog.</p><a class="button gold" href="#katalog">Jelajahi koleksi <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"></div></section>
+<section id="katalog" class="section">
+<div class="section-head"><div><h2>Koleksi Busana</h2><p>Pilih paket dari toko penyewaan di wilayahmu.</p></div><span class="badge">{{len .Data.Products}} pilihan</span></div>
+<form class="panel filters" method="get" action="/#katalog">
+<label class="search-field">Cari busana atau toko<input type="search" name="q" placeholder="Contoh: Boko atau nama toko" value="{{.Data.Query}}"></label>
+<label>Jenis busana<select name="jenis"><option value="">Semua jenis</option>{{range .Data.Categories}}<option {{if eq . $.Data.Category}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Acara<select name="acara"><option value="">Semua acara</option>{{range .Data.Occasions}}<option {{if eq . $.Data.Occasion}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Lokasi<select name="lokasi"><option value="">Semua lokasi</option>{{range .Data.Regions}}<option {{if eq . $.Data.Region}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Harga maks. per hari<input name="maks" type="number" min="0" step="1" value="{{.Data.Max}}" placeholder="Rp"></label>
+<div class="filter-actions"><button class="button">Cari</button>{{if or .Data.Query .Data.Category .Data.Occasion .Data.Region .Data.Max}}<a href="/#katalog">Reset</a>{{end}}</div>
+</form>
+<div class="card-grid">{{range .Data.Products}}
+<article class="product-card"><a href="/busana/{{.ID}}" class="card-photo">{{template "picture" .}}<span class="photo-tag">{{.Category}}</span></a><div class="card-body"><p class="muted clamp">{{.Store}} · {{.Region}}</p><h3><a href="/busana/{{.ID}}">{{.Name}}</a></h3><div class="card-bottom"><span class="price">{{rp .Price}} <small>/ hari</small></span><a class="square" href="/busana/{{.ID}}" aria-label="Lihat {{.Name}}"><span aria-hidden="true">→</span></a></div></div></article>
+{{else}}<div class="empty"><h3>Busana belum ditemukan</h3><p>Coba kata kunci atau pilihan filter lain.</p><a class="button secondary" href="/#katalog">Lihat semua busana</a></div>{{end}}</div>
+</section>{{template "foot" .}}{{end}}
+
+{{define "detail"}}{{template "head" .}}
+{{$p := .Data.Product}}
+<a class="back" href="/#katalog">← Kembali ke katalog</a>
+<div class="detail-grid"><div><div class="detail-photo">{{template "picture" $p}}</div><div class="panel section"><h2>Isi paket</h2><p class="preserve">{{$p.Contents}}</p><hr><h3>Lokasi ambil dan kembali</h3><p><strong>{{$p.Store}}</strong> · {{$p.Region}}</p><p>{{$p.Address}}</p><p class="muted">{{$p.Hours}}</p></div></div>
+<div><p class="eyebrow">{{$p.Category}} · {{$p.Occasion}}</p><h1>{{$p.Name}}</h1><p class="preserve">{{$p.Description}}</p><p class="price big">{{rp $p.Price}} <small>/ hari</small></p>
+<section class="panel"><h2>Cek jadwal sewa</h2><form action="/busana/{{$p.ID}}" method="get" class="stack">
+<label>Ukuran<select name="ukuran">{{range $p.Variants}}<option value="{{.ID}}" {{if eq .ID $.Data.Variant.ID}}selected{{end}}>{{.Size}}</option>{{end}}</select></label>
+<div class="form-grid"><label>Tanggal ambil<input type="date" name="ambil" value="{{.Data.Start}}" min="{{.Today}}" required></label><label>Tanggal kembali<input type="date" name="kembali" value="{{.Data.End}}" min="{{.Today}}" required></label></div>
+<button class="button secondary">Cek ketersediaan</button></form>
+<details><summary>Panduan memilih ukuran</summary><p>Ukur lingkar dada dan pinggang dengan pita ukur. Ukuran S–XL bisa berbeda antar toko. Hubungi toko untuk mencocokkan ukuran dengan paket yang dipilih.</p></details>
+<div class="result"><span class="badge {{if gt .Data.Available 0}}success{{else}}warn{{end}}">{{if gt .Data.Available 0}}Tersedia {{.Data.Available}} set{{else}}Periode penuh{{end}}</span><p class="muted">Ukuran {{.Data.Variant.Size}} · {{.Data.Start}} sampai {{.Data.End}}</p>
+<div class="day-list" aria-label="Stok per tanggal">{{range .Data.Days}}<div class="day {{if eq .Stock 0}}full{{end}}"><time datetime="{{.Date}}">{{.Date}}</time><strong>{{if .Stock}}{{.Stock}} set{{else}}Penuh{{end}}</strong></div>{{end}}</div></div>
+{{if gt .Data.Available 0}}{{if eq .User.Role "renter"}}<form method="post" action="/keranjang/tambah" class="stack">{{template "csrf" .CSRF}}<input type="hidden" name="variant" value="{{.Data.Variant.ID}}"><input type="hidden" name="ambil" value="{{.Data.Start}}"><input type="hidden" name="kembali" value="{{.Data.End}}"><label>Jumlah set<input name="qty" type="number" min="1" max="{{.Data.Available}}" value="1" required></label><button class="button">Masukkan ke keranjang</button></form>{{else if not .User.ID}}<a class="button" href="/masuk">Masuk untuk menyewa</a>{{end}}{{end}}
+</section></div></div>{{template "foot" .}}{{end}}
+
+{{define "account"}}{{template "head" .}}<section class="panel narrow auth"><h1>{{.Title}}</h1>
+{{if .Data}}<p>Buat akun untuk memesan dan melacak sewa busana.</p>{{else}}<p>Masuk dengan akun penyewa atau akun toko.</p>{{end}}
+{{if .Message}}<p class="notice danger" role="alert">{{.Message}}</p>{{end}}
+<form class="stack" method="post" action="{{if .Data}}/daftar{{else}}/masuk{{end}}">{{template "csrf" .CSRF}}
+{{if .Data}}<label>Nama lengkap<input name="name" autocomplete="name" maxlength="100" required></label>{{end}}
+<label>Email<input name="email" type="email" autocomplete="email" maxlength="190" required></label>
+<label>Kata sandi<input name="password" type="password" {{if .Data}}autocomplete="new-password" minlength="8"{{else}}autocomplete="current-password"{{end}} maxlength="72" required></label>
+<button class="button">{{if .Data}}Daftar{{else}}Masuk{{end}}</button></form>
+<p class="section">{{if .Data}}Sudah punya akun? <a href="/masuk">Masuk</a>{{else}}Penyewa baru? <a href="/daftar">Daftar akun</a>{{end}}</p>
+</section>{{template "foot" .}}{{end}}
+{{define "error"}}{{template "head" .}}<section class="empty narrow"><h1>{{.Title}}</h1><p role="alert">{{.Message}}</p><div class="actions"><button type="button" class="button secondary" data-back>Kembali</button><a class="button" href="{{if eq .User.Role "store"}}/toko{{else}}/{{end}}">Ke beranda</a></div></section>{{template "foot" .}}{{end}}

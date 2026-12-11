@@ -1,0 +1,39 @@
+{{define "dashboard"}}{{template "head" .}}<section class="dashboard-hero"><p class="eyebrow">Ruang toko</p><h1>Dashboard toko</h1><p>{{.User.Name}}</p><div class="actions"><a class="button gold" href="/toko/busana/baru">+ Tambah busana</a><a class="button light" href="/toko/kalender">Buka kalender</a></div></section>
+<div class="stats section"><article class="panel"><p>Menunggu konfirmasi</p><strong>{{.Data.Pending}}</strong></article><article class="panel"><p>Pengambilan hari ini</p><strong>{{.Data.Pickup}}</strong></article><article class="panel"><p>Pengembalian jatuh tempo</p><strong>{{.Data.Returns}}</strong></article></div>
+<div class="section-head"><h2>Booking aktif</h2><a href="/toko/pesanan">Semua pesanan →</a></div>{{template "orderlist" (dict "Orders" .Data.Orders "Path" "/toko/pesanan" "IsStore" true)}}{{template "foot" .}}{{end}}
+
+{{define "products"}}{{template "head" .}}<div class="section-head"><h1>Kelola busana</h1><a class="button" href="/toko/busana/baru">+ Tambah busana</a></div>
+<div class="card-grid">{{range .Data}}<article class="product-card"><a href="/toko/busana/{{.ID}}" class="card-photo">{{template "picture" .}}<span class="photo-tag">{{if .Active}}Aktif{{else}}Nonaktif{{end}}</span></a><div class="card-body">
+<p class="muted">{{.Category}} · {{.Occasion}}</p><h3>{{.Name}}</h3><p class="price">{{rp .Price}} <small>/ hari</small></p><div class="actions">{{range .Variants}}<span class="badge">{{.Size}}: {{.Stock}}</span>{{end}}</div><a class="button secondary full-button" href="/toko/busana/{{.ID}}">Edit busana</a></div></article>{{else}}{{template "empty" "Toko belum memiliki busana"}}{{end}}</div>
+{{template "foot" .}}{{end}}
+
+{{define "edit"}}{{template "head" .}}{{$p:=.Data.Product}}<a class="back" href="/toko/busana">← Kelola busana</a><h1>{{.Title}}</h1>
+<form class="panel narrow wide stack" method="post" action="/toko/busana/{{if $p.ID}}{{$p.ID}}{{else}}baru{{end}}" enctype="multipart/form-data">{{template "csrf" .CSRF}}
+<label>Nama busana<input name="name" value="{{$p.Name}}" maxlength="120" required></label>
+<div class="form-grid"><label>Jenis busana<select name="category" required><option value="">Pilih jenis</option>{{range .Data.Categories}}<option {{if eq . $p.Category}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Acara<select name="occasion" required><option value="">Pilih acara</option>{{range .Data.Occasions}}<option {{if eq . $p.Occasion}}selected{{end}}>{{.}}</option>{{end}}</select></label></div>
+<label>Deskripsi<textarea name="description" maxlength="2000" required>{{$p.Description}}</textarea></label>
+<label>Isi paket<textarea name="contents" maxlength="1200" placeholder="Busana, sarung, Kaliki, dan aksesoris yang disertakan" required>{{$p.Contents}}</textarea></label>
+<label>Harga sewa per hari (Rp)<input name="price" type="number" min="1" max="100000000" value="{{if $p.Price}}{{$p.Price}}{{end}}" required></label>
+<label>Foto busana (JPG, PNG, WebP · maks. 4 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+{{if $p.Photo}}<img class="form-photo" src="{{$p.Photo}}" alt="Foto saat ini">{{end}}
+<fieldset><legend>Stok tiap ukuran</legend><p class="muted">Untuk ukuran yang tidak disediakan, kosongkan kolomnya. Isi 0 jika ukurannya ada tetapi stok habis.</p><div class="stock-fields">{{range $size:=.Data.Sizes}}<label>{{$size}}<input type="number" name="stock_{{$size}}" min="0" max="100" value="{{range $p.Variants}}{{if eq .Size $size}}{{.Stock}}{{end}}{{end}}"></label>{{end}}</div></fieldset>
+<label class="check"><input type="checkbox" name="active" value="yes" {{if $p.Active}}checked{{end}}> Tampilkan di katalog penyewa</label>
+<button class="button">Simpan busana</button></form>{{template "foot" .}}{{end}}
+
+{{define "calendar"}}{{template "head" .}}<h1>Kalender sewa</h1>
+<form class="panel calendar-filters" method="get" action="/toko/kalender"><label>Periode mulai<input type="date" name="mulai" value="{{.Data.Start}}" required></label><label>Busana<select name="produk"><option value="">Semua busana</option>{{range .Data.Products}}<option value="{{.ID}}" {{if eq .ID $.Data.Selected}}selected{{end}}>{{.Name}}</option>{{end}}</select></label><button class="button">Tampilkan 7 hari</button></form>
+<section class="panel section"><div class="section-head"><h2>Sisa stok per hari</h2><p class="muted">Sampai {{date .Data.End}}</p></div>
+{{if .Data.Rows}}<div class="table-wrap" tabindex="0" aria-label="Tabel stok mingguan"><table><thead><tr><th scope="col">Busana</th><th scope="col">Ukuran</th>{{range .Data.Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead><tbody>
+{{range .Data.Rows}}<tr><th scope="row">{{.Name}}</th><td>{{.Size}}</td>{{range .Days}}<td><span class="badge {{if .Stock}}success{{else}}warn{{end}}">{{if .Stock}}{{.Stock}}{{else}}Penuh{{end}}</span></td>{{end}}</tr>{{end}}
+</tbody></table></div>{{else}}<p>Belum ada busana dengan ukuran yang bisa ditampilkan.</p>{{end}}</section>
+<section class="section"><h2>Booking pada periode ini</h2>{{template "orderlist" (dict "Orders" .Data.Orders "Path" "/toko/pesanan" "IsStore" true)}}</section>{{template "foot" .}}{{end}}
+
+{{define "profile"}}{{template "head" .}}{{$s:=.Data.Shop}}<h1>Profil toko</h1><form class="panel narrow wide stack" action="/toko/profil" method="post">{{template "csrf" .CSRF}}
+{{if .Data.Saved}}<p class="notice ok" role="status">Profil toko berhasil disimpan.</p>{{end}}
+<label>Nama toko<input name="name" value="{{$s.Name}}" maxlength="100" required></label>
+<label>Wilayah<select name="region" required>{{range .Data.Regions}}<option {{if eq . $s.Region}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>Alamat pengambilan dan pengembalian<textarea name="address" maxlength="255" required>{{$s.Address}}</textarea></label>
+<label>Nomor kontak<input name="phone" type="tel" value="{{$s.Phone}}" maxlength="30" required></label>
+<label>Jam operasional<input name="hours" value="{{$s.Hours}}" maxlength="100" required></label><button class="button">Simpan profil</button>
+</form>{{template "foot" .}}{{end}}
